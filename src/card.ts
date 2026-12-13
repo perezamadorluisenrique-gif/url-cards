@@ -1,6 +1,7 @@
 // Pure logic: no `obsidian` import, so tests/ can run it under plain Node.
 import type { PageMeta } from './meta.ts';
 import { isWebUrl } from './meta.ts';
+import { t as tr } from './i18n.ts';
 
 /** What a `cardlink` block says, cleaned. `image` and `favicon` are an http(s) address or a `[[wikilink]]`. */
 export interface CardData {
@@ -66,12 +67,12 @@ export function blockIndent(source: string): number {
 
 /** Validates what the block parsed to. Needs a web `url` and a `title`. */
 export function toCard(data: unknown, indent = 0): CardResult {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'a cardlink block holds lines like "url: https://example.com".' };
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: tr('card.error.format') };
   const d = data as Record<string, unknown>;
   const url = text(d.url);
   const title = text(d.title);
-  if (!url || !title) return { ok: false, error: 'the block needs "url" and "title".' };
-  if (!/^https?:\/\//i.test(url)) return { ok: false, error: 'the url must start with http:// or https://.' };
+  if (!url || !title) return { ok: false, error: tr('card.error.missing') };
+  if (!/^https?:\/\//i.test(url)) return { ok: false, error: tr('card.error.scheme') };
   const card: CardData = { url, title, indent };
   const description = text(d.description);
   const host = text(d.host);

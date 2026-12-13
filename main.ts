@@ -7,6 +7,7 @@ import { IMAGE_EXTENSIONS, MAX_IMAGE_BYTES, imageBaseName, imageExtension, local
 import { asBareUrl, bareCard, extractCard, isWebUrl } from './src/meta.ts';
 import type { PageMeta } from './src/meta.ts';
 import { moreDefinitions, renderMore } from './src/more-link.ts';
+import { t as tr } from './src/i18n.ts';
 
 interface UrlCardsSettings {
   /** A lone address pasted on an empty line becomes a card. The commands work either way. */
@@ -58,14 +59,14 @@ export default class UrlCardsPlugin extends Plugin {
 
     this.addCommand({
       id: 'convert-url-to-card',
-      name: 'Convert URL to card',
+      name: tr('command.convert'),
       icon: 'layout-panel-top',
       editorCallback: (editor, ctx) => void this.convertAtCursor(editor, ctx),
     });
 
     this.addCommand({
       id: 'refresh-card',
-      name: 'Refresh card',
+      name: tr('command.refresh'),
       icon: 'refresh-cw',
       editorCheckCallback: (checking, editor, ctx) => {
         const block = findCardBlock(editor.getValue().split('\n'), editor.getCursor().line);
@@ -77,7 +78,7 @@ export default class UrlCardsPlugin extends Plugin {
 
     this.addCommand({
       id: 'save-card-images',
-      name: 'Save the images of every card in this note',
+      name: tr('command.saveImages'),
       icon: 'image-down',
       editorCallback: (editor, ctx) => void this.saveImagesInNote(editor, ctx),
     });
@@ -96,7 +97,7 @@ export default class UrlCardsPlugin extends Plugin {
     } catch {
       if (!this.settings.conflictNoticeShown) {
         new Notice(
-          'URL Cards: another plugin, probably Auto Card Link, already draws cardlink blocks, so it keeps drawing them. Turn it off and restart URL Cards to have URL Cards draw them. The commands still work.',
+          tr('notice.conflict'),
           15_000,
         );
         this.settings.conflictNoticeShown = true;
@@ -128,7 +129,7 @@ export default class UrlCardsPlugin extends Plugin {
     // YAML refuses some blocks that Auto Card Link's notes contain, such as an unquoted [[image]].
     if (!result.ok) result = toCard(parseFlat(source), blockIndent(source));
     if (!result.ok) {
-      el.createDiv({ cls: 'url-cards-error', text: `Card error: ${result.error}` });
+      el.createDiv({ cls: 'url-cards-error', text: tr('card.error', { error: result.error }) });
       return;
     }
     this.buildCard(el, result.card);
@@ -154,10 +155,10 @@ export default class UrlCardsPlugin extends Plugin {
     const image = this.imageSource(card.image);
     if (image) link.createEl('img', { cls: 'url-cards-thumbnail', attr: { src: image, alt: '', draggable: 'false' } });
 
-    const copy = wrap.createEl('button', { cls: 'url-cards-copy clickable-icon', attr: { 'aria-label': 'Copy address' } });
+    const copy = wrap.createEl('button', { cls: 'url-cards-copy clickable-icon', attr: { 'aria-label': tr('card.copyAddress') } });
     setIcon(copy, 'copy');
     copy.addEventListener('click', () => {
-      void navigator.clipboard.writeText(card.url).then(() => new Notice('Address copied'));
+      void navigator.clipboard.writeText(card.url).then(() => new Notice(tr('notice.addressCopied')));
     });
   }
 
@@ -177,7 +178,7 @@ export default class UrlCardsPlugin extends Plugin {
   /** Card data for `url`: its Open Graph tags, else its title, else just the address. Null when it is not a public page. */
   async fetchCard(url: string, showProgress = false): Promise<PageMeta | null> {
     if (!isWebUrl(url)) return null;
-    const progress = showProgress ? new Notice('Loading page…', 0) : null;
+    const progress = showProgress ? new Notice(tr('notice.loading'), 0) : null;
     try {
       const request = requestUrl({ url, throw: false, headers: { Accept: 'text/html,application/xhtml+xml' } });
       let timer = 0;
@@ -270,7 +271,7 @@ export default class UrlCardsPlugin extends Plugin {
   /** With "Save card images in the vault" on, `meta` with its image and icon swapped for vault files where saving worked. */
   private async withSavedImages(meta: PageMeta, sourcePath: string | undefined, showProgress = false): Promise<PageMeta> {
     if (!this.settings.saveImages || !sourcePath || (!meta.image && !meta.favicon)) return meta;
-    const progress = showProgress ? new Notice('Saving images…', 0) : null;
+    const progress = showProgress ? new Notice(tr('notice.savingImages'), 0) : null;
     try {
       const out = { ...meta };
       if (meta.image) out.image = (await this.saveImage(meta.image, sourcePath)) ?? meta.image;
@@ -289,10 +290,10 @@ export default class UrlCardsPlugin extends Plugin {
     const urls = new Set<string>();
     for (const block of findCardBlocks(before)) for (const f of remoteImageFields(before, block)) urls.add(f.url);
     if (!urls.size) {
-      new Notice('No card in this note has an image to save.');
+      new Notice(tr('notice.noImages'));
       return;
     }
-    const progress = new Notice('Saving images…', 0);
+    const progress = new Notice(tr('notice.savingImages'), 0);
     const saved = new Map<string, string>();
     try {
       for (const url of urls) {
@@ -313,8 +314,12 @@ export default class UrlCardsPlugin extends Plugin {
     }
     if (changes.length) editor.transaction({ changes });
     const failed = urls.size - saved.size;
-    const done = saved.size === 1 ? '1 image saved' : `${saved.size} images saved`;
-    new Notice(failed ? `${done}. ${failed} could not be saved and stay web addresses.` : `${done}.`);
+    const one = saved.size === 1;
+    new Notice(
+      failed
+        ? tr(one ? 'notice.savedFailed.one' : 'notice.savedFailed.other', { count: saved.size, failed })
+        : tr(one ? 'notice.saved.one' : 'notice.saved.other', { count: saved.size }),
+    );
   }
 
   // ---- writing cards ----
@@ -325,11 +330,11 @@ export default class UrlCardsPlugin extends Plugin {
     const line = editor.getLine(cursor.line);
     const target = findUrlTarget(line, cursor.ch, end.line === cursor.line && end.ch > cursor.ch ? { from: cursor.ch, to: end.ch } : undefined);
     if (!target) {
-      new Notice('No web address on this line.');
+      new Notice(tr('notice.noAddress'));
       return;
     }
     if (!isWebUrl(target.url)) {
-      new Notice('This address is not a public web page.');
+      new Notice(tr('notice.notPublic'));
       return;
     }
     const path = info.file?.path;
@@ -337,7 +342,7 @@ export default class UrlCardsPlugin extends Plugin {
     if (!fetched || info.file?.path !== path) return;
     const meta = await this.withSavedImages(fetched, path, true);
     if (info.file?.path !== path) return;
-    if (meta.title === meta.host && !meta.description) new Notice('The page gave no details; the card shows only its address.');
+    if (meta.title === meta.host && !meta.description) new Notice(tr('notice.noDetails'));
     // The line may have changed while the page loaded: only edit if the same address is still there.
     const now = findUrlTarget(editor.getLine(cursor.line), target.from);
     if (!now || now.url !== target.url) return;
@@ -378,7 +383,7 @@ export default class UrlCardsPlugin extends Plugin {
     const body = lines.slice(block.start + 1, block.end).join('\n');
     const parsed = toCard(parseFlat(body));
     if (!parsed.ok) {
-      new Notice(`Card error: ${parsed.error}`);
+      new Notice(tr('card.error', { error: parsed.error }));
       return;
     }
     const path = info.file?.path;
@@ -408,24 +413,12 @@ function insideFence(editor: Editor, line: number): boolean {
   return open;
 }
 
-const TEXT = {
-  cardOnPaste: {
-    name: 'Make a card when pasting an address',
-    desc: 'When you paste a lone address on an empty line, the page is requested to read its title, description and image, and the address becomes a card. The address is sent to the site. Turn this off to use only the command.',
-  },
-  saveImages: {
-    name: 'Save card images in the vault',
-    desc: "When you make or refresh a card, download its image and site icon into your vault and point the card at those files, so it still looks right offline and no server is contacted when you open the note. Images over 5 MB, or that are not images, stay web addresses. The command 'Save the images of every card in this note' does the same for cards you already have, whatever this setting says.",
-  },
-  imageFolder: {
-    name: 'Folder for saved card images',
-    desc: "Leave empty to use the attachment folder set in Obsidian's Files and links.",
-  },
-  loadImages: {
-    name: 'Show images from the web',
-    desc: "Cards load their thumbnail and site icon from the addresses saved in the block, which tells those servers you opened the note. Turn this off to show text only; images saved in your vault still load.",
-  },
-};
+const text = () => ({
+  cardOnPaste: { name: tr('settings.cardOnPaste.name'), desc: tr('settings.cardOnPaste.desc') },
+  saveImages: { name: tr('settings.saveImages.name'), desc: tr('settings.saveImages.desc', { command: tr('command.saveImages') }) },
+  imageFolder: { name: tr('settings.imageFolder.name'), desc: tr('settings.imageFolder.desc') },
+  loadImages: { name: tr('settings.loadImages.name'), desc: tr('settings.loadImages.desc') },
+});
 
 class UrlCardsSettingTab extends PluginSettingTab {
   constructor(
@@ -438,10 +431,10 @@ class UrlCardsSettingTab extends PluginSettingTab {
   /** Obsidian 1.13+ renders this itself and indexes it for the settings search; older versions call `display()`. */
   getSettingDefinitions(): SettingDefinitionItem[] {
     return [
-      { ...TEXT.cardOnPaste, control: { type: 'toggle', key: 'cardOnPaste', defaultValue: DEFAULT_SETTINGS.cardOnPaste } },
-      { ...TEXT.loadImages, control: { type: 'toggle', key: 'loadImages', defaultValue: DEFAULT_SETTINGS.loadImages } },
-      { ...TEXT.saveImages, control: { type: 'toggle', key: 'saveImages', defaultValue: DEFAULT_SETTINGS.saveImages } },
-      { ...TEXT.imageFolder, control: { type: 'folder', key: 'imageFolder', defaultValue: DEFAULT_SETTINGS.imageFolder, placeholder: 'Attachment folder' } },
+      { ...text().cardOnPaste, control: { type: 'toggle', key: 'cardOnPaste', defaultValue: DEFAULT_SETTINGS.cardOnPaste } },
+      { ...text().loadImages, control: { type: 'toggle', key: 'loadImages', defaultValue: DEFAULT_SETTINGS.loadImages } },
+      { ...text().saveImages, control: { type: 'toggle', key: 'saveImages', defaultValue: DEFAULT_SETTINGS.saveImages } },
+      { ...text().imageFolder, control: { type: 'folder', key: 'imageFolder', defaultValue: DEFAULT_SETTINGS.imageFolder, placeholder: tr('settings.imageFolder.placeholder') } },
       ...(moreDefinitions() as SettingDefinitionItem[]),
     ];
   }
@@ -461,26 +454,26 @@ class UrlCardsSettingTab extends PluginSettingTab {
     containerEl.empty();
 
     new Setting(containerEl)
-      .setName(TEXT.cardOnPaste.name)
-      .setDesc(TEXT.cardOnPaste.desc)
+      .setName(text().cardOnPaste.name)
+      .setDesc(text().cardOnPaste.desc)
       .addToggle((t) => t.setValue(this.plugin.settings.cardOnPaste).onChange((v) => this.setControlValue('cardOnPaste', v)));
 
     new Setting(containerEl)
-      .setName(TEXT.loadImages.name)
-      .setDesc(TEXT.loadImages.desc)
+      .setName(text().loadImages.name)
+      .setDesc(text().loadImages.desc)
       .addToggle((t) => t.setValue(this.plugin.settings.loadImages).onChange((v) => this.setControlValue('loadImages', v)));
 
     new Setting(containerEl)
-      .setName(TEXT.saveImages.name)
-      .setDesc(TEXT.saveImages.desc)
+      .setName(text().saveImages.name)
+      .setDesc(text().saveImages.desc)
       .addToggle((t) => t.setValue(this.plugin.settings.saveImages).onChange((v) => this.setControlValue('saveImages', v)));
 
     new Setting(containerEl)
-      .setName(TEXT.imageFolder.name)
-      .setDesc(TEXT.imageFolder.desc)
+      .setName(text().imageFolder.name)
+      .setDesc(text().imageFolder.desc)
       .addText((t) =>
         t
-          .setPlaceholder('Attachment folder')
+          .setPlaceholder(tr('settings.imageFolder.placeholder'))
           .setValue(this.plugin.settings.imageFolder)
           .onChange((v) => this.setControlValue('imageFolder', v.trim())),
       );
