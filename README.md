@@ -18,6 +18,8 @@ image: https://example.com/cover.png
 
 **Using it with Auto Card Link:** only one plugin can draw `cardlink` blocks at a time. If Auto Card Link is on, it keeps drawing them and URL Cards says so once; its commands still work. Turn Auto Card Link off and restart URL Cards to switch over.
 
+**Interface languages:** English, 简体中文, 日本語, 한국어, Español, Deutsch, Français, Português (Brasil) and Русский, following Obsidian's language setting. A translation that reads wrong? [Open an issue](https://github.com/perezamadorluisenrique-gif/url-cards/issues/new/choose) with the text and what it should say.
+
 ## Network use
 
 **This plugin sends web requests.** When you convert an address (or paste one, if you turn that on), it requests that page from your device with Obsidian's `requestUrl` to read its title, description, image and icon. With **Save card images in the vault** on, it also requests the card's image and icon from the servers that host them, once, to save them. The site you chose sees that request; nothing is sent anywhere else: no analytics, no third-party service. Only the first 300 KB are read, and only public `http` and `https` addresses are requested. Local and private addresses (`localhost`, `192.168.x.x`, `10.x.x.x`, `.local`) never are.
